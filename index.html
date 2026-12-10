@@ -73,7 +73,15 @@ body {
 .brand h1 { margin: 0; font-size: 1.375rem; letter-spacing: 0.08em; }
 .brand-sub { margin: 0; font-size: var(--text-xs); color: #b6b6b6; }
 
-button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible {
+.tabs { display: flex; gap: 4px; }
+.tab {
+  appearance: none; border: 0; background: none; cursor: pointer;
+  padding: 10px 16px 12px; font: inherit; font-size: var(--text-sm); color: #b6b6b6;
+  border-bottom: 2px solid transparent; transition: color var(--duration-fast) var(--ease);
+}
+.tab:hover { color: #fff; }
+.tab.is-active { color: #fff; border-bottom-color: var(--orange); font-weight: 600; }
+.tab:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible {
   outline: 2px solid var(--orange); outline-offset: 2px;
 }
 
@@ -89,7 +97,7 @@ main { padding: 28px clamp(16px, 4vw, 40px) 40px; }
 }
 
 /* ---- 探す ---- */
-#view-search { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: clamp(20px, 3vw, 48px); align-items: start; }
+#view-search, .day-view { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: clamp(20px, 3vw, 48px); align-items: start; }
 
 .request {
   position: sticky; top: 16px;
@@ -228,7 +236,7 @@ input[type="time"] { cursor: pointer; }
 .foot { padding: 16px clamp(16px, 4vw, 40px) 32px; font-size: var(--text-xs); color: var(--ink-3); }
 
 @media (max-width: 860px) {
-  #view-search { grid-template-columns: minmax(0, 1fr); } /* 1fr だと横に長い時間割で画面がはみ出す */
+  #view-search, .day-view { grid-template-columns: minmax(0, 1fr); } /* 1fr だと横に長い時間割で画面がはみ出す */
   .request { position: static; }
   .masthead { flex-direction: column; align-items: flex-start; }
 }
@@ -238,11 +246,12 @@ input[type="time"] { cursor: pointer; }
 }
 #list-hq-rest { margin-top: 12px; }
 
-/* ---- 新規の予定 ---- */
-/* 代行の枠を画面に固定すると下の新規の枠に重なるので、どちらも固定しない */
-#view-search > .request { position: static; }
-.new-request { margin-top: 8px; }
-#view-search > .new-request, #view-search > .new-request + .results { border-top: 0; }
+/* ---- 新規探し・スケジュール確認 ---- */
+.legend { margin: 4px 0 0; font-size: var(--text-xs); color: var(--ink-2); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-left: 4px; }
+.sw-new { background: #FDEDE6; border-left: 3px solid var(--orange); }
+.sw-pt { background: var(--pt); border-left: 3px solid var(--pt-line); }
+.sw-block { background: var(--block); }
 .pick { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .pick > summary {
   cursor: pointer; padding: 9px 10px; list-style: none; font-size: var(--text-sm);
@@ -262,6 +271,7 @@ input[type="time"] { cursor: pointer; }
 .pick input[type="checkbox"] { width: auto; margin: 0; accent-color: var(--ink); }
 .k-new { background: #FDEDE6; color: #6B2A10; border-left: 3px solid var(--orange); }
 .k-new .k-tag { background: var(--orange); color: #fff; }
+.k-slack b.is-new { color: var(--orange); }
 
 :root { color-scheme: light; }</style>
 
@@ -273,6 +283,11 @@ input[type="time"] { cursor: pointer; }
         <h1>Dr.ダイコウ</h1>
       </div>
     </div>
+    <nav class="tabs" aria-label="ページの切り替え">
+      <button type="button" class="tab is-active" data-tab="search" aria-current="page">Dr.ダイコウ</button>
+      <button type="button" class="tab" data-tab="new">新規探し</button>
+      <button type="button" class="tab" data-tab="schedule">スケジュール確認</button>
+    </nav>
   </header>
 
   <p id="banner" class="banner" hidden></p>
@@ -337,39 +352,41 @@ input[type="time"] { cursor: pointer; }
           <p class="empty-lead">店舗・日付・時間を入れて探してください。</p>
         </div>
       </div>
+    </section>
 
-      <form id="new-form" class="request new-request" novalidate aria-labelledby="new-heading">
-        <h2 id="new-heading" class="eyebrow">新規の予定</h2>
+    <section id="view-new" class="view day-view" aria-labelledby="new-heading" hidden>
+      <form id="new-form" class="request" novalidate>
+        <h2 id="new-heading" class="eyebrow">新規探し</h2>
         <label class="field">
           <span>日付</span>
-          <input type="date" id="n-date" required>
+          <input type="date" id="new-date" required>
         </label>
         <div class="field">
           <span>店舗</span>
-          <details class="pick" id="n-stores">
-            <summary id="n-stores-sum">全店舗</summary>
+          <details class="pick" id="new-stores">
+            <summary id="new-stores-sum">全店舗</summary>
             <div class="pick-body">
               <div class="pick-actions">
-                <button type="button" class="link" data-pick="stores-all">すべて</button>
-                <button type="button" class="link" data-pick="stores-none">選択を外す</button>
+                <button type="button" class="link" data-pick="stores-none">選択を外す（全店舗）</button>
               </div>
-              <div id="n-stores-body"></div>
+              <div id="new-stores-body"></div>
             </div>
           </details>
         </div>
         <div class="field">
           <span>キャスト</span>
-          <details class="pick" id="n-casts">
-            <summary id="n-casts-sum">全員</summary>
+          <details class="pick" id="new-casts">
+            <summary id="new-casts-sum">全員</summary>
             <div class="pick-body">
-              <input type="search" id="n-cast-q" placeholder="名前で探す" aria-label="キャストを名前で探す">
+              <input type="search" id="new-cast-q" placeholder="名前で探す" aria-label="キャストを名前で探す">
               <div class="pick-actions">
                 <button type="button" class="link" data-pick="casts-none">選択を外す（全員）</button>
               </div>
-              <div id="n-casts-body"></div>
+              <div id="new-casts-body"></div>
             </div>
           </details>
         </div>
+        <p class="legend"><span class="sw sw-new"></span>新規　<span class="sw sw-pt"></span>PT　<span class="sw sw-block"></span>ブロック</p>
         <p id="new-error" class="form-error" role="alert"></p>
       </form>
 
@@ -380,6 +397,48 @@ input[type="time"] { cursor: pointer; }
       </div>
     </section>
 
+    <section id="view-schedule" class="view day-view" aria-labelledby="schedule-heading" hidden>
+      <form id="schedule-form" class="request" novalidate>
+        <h2 id="schedule-heading" class="eyebrow">スケジュール確認</h2>
+        <label class="field">
+          <span>日付</span>
+          <input type="date" id="schedule-date" required>
+        </label>
+        <div class="field">
+          <span>店舗</span>
+          <details class="pick" id="schedule-stores">
+            <summary id="schedule-stores-sum">全店舗</summary>
+            <div class="pick-body">
+              <div class="pick-actions">
+                <button type="button" class="link" data-pick="stores-none">選択を外す（全店舗）</button>
+              </div>
+              <div id="schedule-stores-body"></div>
+            </div>
+          </details>
+        </div>
+        <div class="field">
+          <span>キャスト</span>
+          <details class="pick" id="schedule-casts">
+            <summary id="schedule-casts-sum">全員</summary>
+            <div class="pick-body">
+              <input type="search" id="schedule-cast-q" placeholder="名前で探す" aria-label="キャストを名前で探す">
+              <div class="pick-actions">
+                <button type="button" class="link" data-pick="casts-none">選択を外す（全員）</button>
+              </div>
+              <div id="schedule-casts-body"></div>
+            </div>
+          </details>
+        </div>
+        <p class="legend"><span class="sw sw-new"></span>新規　<span class="sw sw-pt"></span>PT　<span class="sw sw-block"></span>ブロック</p>
+        <p id="schedule-error" class="form-error" role="alert"></p>
+      </form>
+
+      <div class="results" aria-live="polite">
+        <div id="schedule-summary" class="summary" hidden></div>
+        <div id="schedule-cal"></div>
+        <div id="schedule-empty" class="empty" hidden><p class="empty-lead"></p></div>
+      </div>
+    </section>
   </main>
 
   
@@ -632,55 +691,72 @@ module.exports = {
 window.DAIKOU_LIB = module.exports; })();</script>
 <script>(() => { const module = { exports: {} };
 /**
- * 新規の予定（カルティで userFormType が NEW の予約）を、日付・店舗・キャストでしぼって人ごとにまとめる。
- * 画面の「新規の予定」カレンダー用（谷畑さん 2026-12-05）。サーバーと共有版の両方で使う純粋な関数。
+ * 1日の予定を、店舗・キャストでしぼって人ごとにまとめる（サーバーと共有版の両方で使う純粋な関数）。
+ *   mode 'new'＝新規探し: 新規の予約（カルティの userFormType=NEW）がある人だけ。その人のその日の予定は全部出す（2026-12-10）
+ *   mode 'all'＝スケジュール確認: 選んだ店舗に予定がある人（キャストを選べばその人）の、その日の予定を全部出す
  */
 
 const toMin = (s) => { const [h, m] = String(s).split(':').map(Number); return h * 60 + m; };
 
 /**
  * @param {{ trainers: Array<{id: string, name: string, home?: string, stores?: string[]}>,
- *           items: Array<{trainerId: string, date: string, start: string, end: string, store: string, kind: string, isNew?: boolean}> }} schedule
- * @param {{ date: string, stores?: string[], trainerIds?: string[] }} filter  stores・trainerIds が空なら全部
- * @returns {{ date: string, hasNewFlag: boolean, total: number,
- *             people: Array<{ trainer: object, items: Array<{start: number, end: number, stores: string[]}> }> }}
+ *           items: Array<{trainerId: string, date: string, start: string, end: string, store: string,
+ *                         kind: 'session'|'block', label?: string, isNew?: boolean}> }} schedule
+ * @param {{ date: string, mode?: 'new'|'all', stores?: string[], trainerIds?: string[] }} filter  stores・trainerIds が空なら全部
+ * @returns {{ date: string, mode: string, hasNewFlag: boolean, newTotal: number, sessionTotal: number,
+ *             people: Array<{ trainer: object, newCount: number,
+ *                             items: Array<{start: number, end: number, store: string, kind: string, label?: string, isNew: boolean}> }> }}
  */
-function listNewSessions(schedule, filter) {
+function listDay(schedule, filter) {
+  const mode = filter.mode === 'all' ? 'all' : 'new';
   const storeSet = filter.stores && filter.stores.length ? new Set(filter.stores) : null;
   const idSet = filter.trainerIds && filter.trainerIds.length ? new Set(filter.trainerIds) : null;
-  const byId = new Map(schedule.trainers.map((t) => [t.id, t]));
+  const inStores = (it) => !storeSet || storeSet.has(it.store);
   // 取り込みが新規の印に対応する前のデータには isNew が1件も無い。画面で「まだ無い」と出し分ける
   const hasNewFlag = schedule.items.some((it) => it.isNew);
 
-  const perPerson = new Map();
-  schedule.items
-    .filter((it) => it.date === filter.date && it.kind === 'session' && it.isNew)
-    .filter((it) => byId.has(it.trainerId))
-    .filter((it) => !storeSet || storeSet.has(it.store))
-    .filter((it) => !idSet || idSet.has(it.trainerId))
-    .forEach((it) => {
-      const list = perPerson.get(it.trainerId) || [];
-      // 本店と ANNEX の両方に入った同じ予約は1つにまとめる
-      const hit = list.find((x) => x.start === toMin(it.start) && x.end === toMin(it.end));
-      if (hit) { if (!hit.stores.includes(it.store)) hit.stores.push(it.store); } else {
-        list.push({ start: toMin(it.start), end: toMin(it.end), stores: [it.store] });
-      }
-      perPerson.set(it.trainerId, list);
-    });
+  const dayItems = new Map();
+  schedule.items.filter((it) => it.date === filter.date).forEach((it) => {
+    const list = dayItems.get(it.trainerId) || [];
+    list.push({ start: toMin(it.start), end: toMin(it.end), store: it.store, kind: it.kind,
+      ...(it.label ? { label: it.label } : {}), isNew: Boolean(it.isNew) });
+    dayItems.set(it.trainerId, list);
+  });
 
-  const people = [...perPerson.entries()]
-    .map(([id, items]) => ({ trainer: byId.get(id), items: [...items].sort((a, b) => a.start - b.start) }))
-    .sort((a, b) => (a.items[0].start - b.items[0].start) || a.trainer.name.localeCompare(b.trainer.name, 'ja'));
+  const people = schedule.trainers
+    .filter((t) => !idSet || idSet.has(t.id))
+    .map((t) => {
+      const items = [...(dayItems.get(t.id) || [])].sort((a, b) => a.start - b.start || a.end - b.end);
+      const newCount = items.filter((it) => it.kind === 'session' && it.isNew && inStores(it)).length;
+      return { trainer: t, items, newCount };
+    })
+    .filter((p) => (mode === 'new'
+      ? p.newCount > 0
+      // キャストを選んだときは予定が無くても列を出す（休みだと分かるように）
+      : (idSet ? true : p.items.some(inStores))));
 
-  return { date: filter.date, hasNewFlag, total: people.reduce((n, p) => n + p.items.length, 0), people };
+  const firstKey = (p) => {
+    const xs = mode === 'new' ? p.items.filter((it) => it.isNew && it.kind === 'session' && inStores(it)) : p.items;
+    return xs.length ? xs[0].start : 24 * 60;
+  };
+  people.sort((a, b) => (firstKey(a) - firstKey(b)) || a.trainer.name.localeCompare(b.trainer.name, 'ja'));
+
+  return {
+    date: filter.date,
+    mode,
+    hasNewFlag,
+    newTotal: people.reduce((n, p) => n + p.newCount, 0),
+    sessionTotal: people.reduce((n, p) => n + p.items.filter((it) => it.kind === 'session').length, 0),
+    people,
+  };
 }
 
-module.exports = { listNewSessions };
+module.exports = { listDay };
 
 Object.assign(window.DAIKOU_LIB, module.exports); })();</script>
 <script>
 (() => {
-  const { findHelpers, RULES, listNewSessions } = window.DAIKOU_LIB;
+  const { findHelpers, RULES, listDay } = window.DAIKOU_LIB;
   const D = window.DAIKOU_DATA;
   const names = new Set(D.stores.map((s) => s.name));
   const dates = [...new Set(D.schedule.items.map((it) => it.date))].sort();
@@ -700,10 +776,10 @@ Object.assign(window.DAIKOU_LIB, module.exports); })();</script>
       if (!Number.isInteger(duration) || duration < 15 || duration > 240) fail('時間は15〜240分で入れてください');
       return findHelpers(D.schedule, D.stores, D.travel, D.google, { store: body.store, date: body.date, start: body.start, duration });
     }
-    if (url === '/api/new') {
+    if (url === '/api/day') {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(body.date)) fail('日付を選んでください');
       if ((body.stores || []).some((s) => !names.has(s))) fail('店舗の選び方が違います');
-      return listNewSessions(D.schedule, { date: body.date, stores: body.stores || [], trainerIds: body.trainerIds || [] });
+      return listDay(D.schedule, { date: body.date, mode: body.mode, stores: body.stores || [], trainerIds: body.trainerIds || [] });
     }
     fail('ありません');
   };
@@ -748,7 +824,8 @@ Object.assign(window.DAIKOU_LIB, module.exports); })();</script>
     $('request-form').addEventListener('submit', onSearch);
     openPickerOnClick($('f-start'));
     $('request-form').querySelector('.primary').disabled = false;
-    initNew();
+    initDayPages();
+    bindTabs();
   }
 
   /** 時計マークだけでなく、枠のどこを押しても時刻の選択を開く */
@@ -900,7 +977,7 @@ Object.assign(window.DAIKOU_LIB, module.exports); })();</script>
     items.forEach((it) => {
       const key = [it.start, it.end, it.kind, it.label || ''].join('|');
       const hit = map.get(key);
-      if (hit) { if (!hit.stores.includes(it.store)) hit.stores.push(it.store); } else map.set(key, { ...it, stores: [it.store] });
+      if (hit) { if (!hit.stores.includes(it.store)) hit.stores.push(it.store); hit.isNew = hit.isNew || it.isNew; } else map.set(key, { ...it, stores: [it.store] });
     });
     return [...map.values()].sort((p, q) => p.start - q.start);
   }
@@ -971,14 +1048,15 @@ Object.assign(window.DAIKOU_LIB, module.exports); })();</script>
 
   function event(it) {
     const isBlock = it.kind === 'block';
-    const n = el('div', `k-ev ${isBlock ? 'k-block' : 'k-pt'}`);
+    const isNew = !isBlock && it.isNew;
+    const n = el('div', `k-ev ${isBlock ? 'k-block' : (isNew ? 'k-new' : 'k-pt')}`);
     place(n, it.start, it.end);
     const where = it.stores.length > 1 && !isBlock ? shortStore(it.stores.find((x) => !x.startsWith('Dr.')) || it.stores[0]) : shortStore(it.stores[0]);
-    n.append(el('span', 'k-tag', isBlock ? 'ブロック' : 'PT'));
+    n.append(el('span', 'k-tag', isBlock ? 'ブロック' : (isNew ? '新規' : 'PT')));
     if (isBlock) n.append(el('span', 'k-line', it.label || 'ブロック'));
     n.append(el('span', 'k-line', where), el('span', 'k-line num', `${hhmm(it.start)}-${hhmm(it.end)}`));
     if (!isBlock) n.append(el('span', 'k-line num', `${it.end - it.start}分PT`));
-    n.title = `${isBlock ? (it.label || 'ブロック') : 'PT'}　${it.stores.join('・')}　${hhmm(it.start)}〜${hhmm(it.end)}`;
+    n.title = `${isBlock ? (it.label || 'ブロック') : (isNew ? '新規PT' : 'PT')}　${it.stores.join('・')}　${hhmm(it.start)}〜${hhmm(it.end)}`;
     return n;
   }
 
@@ -1020,29 +1098,40 @@ Object.assign(window.DAIKOU_LIB, module.exports); })();</script>
 
 
 
-  /* ---------- 新規の予定（全店舗の新規だけをまとめたカレンダー・2026-12-05） ---------- */
-  const NEW = { stores: new Set(), casts: new Set() }; // 空＝全部
+  /* ---------- 新規探し・スケジュール確認（日付・店舗・キャストで選ぶ1日のカレンダー） ---------- */
+  // 新規探し＝新規がある人だけを出し、その人の予定は新規以外も全部出す（2026-12-10）。スケジュール確認＝選んだ人の予定を全部
+  const DAY_PAGES = {
+    new: { mode: 'new', stores: new Set(), casts: new Set(), seq: 0 },
+    schedule: { mode: 'all', stores: new Set(), casts: new Set(), seq: 0 },
+  };
 
-  function initNew() {
-    const d = $('n-date');
+  function initDayPages() {
+    // スケジュール確認は全店舗だと列が多すぎるので、代行の依頼と同じ店舗から始める
+    DAY_PAGES.schedule.stores.add($('f-store').value);
+    Object.keys(DAY_PAGES).forEach((key) => initDayPage(key));
+  }
+
+  function initDayPage(key) {
+    const st = DAY_PAGES[key];
+    const d = $(`${key}-date`);
     d.value = $('f-date').value;
     d.min = $('f-date').min; d.max = $('f-date').max;
     openPickerOnClick(d);
-    d.addEventListener('change', loadNew);
-    fillNewStores();
-    fillNewCasts();
-    $('n-cast-q').addEventListener('input', fillNewCasts);
-    $('new-form').addEventListener('submit', (ev) => { ev.preventDefault(); loadNew(); });
-    $('new-form').addEventListener('click', (ev) => {
+    d.addEventListener('change', () => loadDay(key));
+    fillDayStores(key);
+    fillDayCasts(key);
+    $(`${key}-cast-q`).addEventListener('input', () => fillDayCasts(key));
+    $(`${key}-form`).addEventListener('submit', (ev) => { ev.preventDefault(); loadDay(key); });
+    $(`${key}-form`).addEventListener('click', (ev) => {
       const act = ev.target.dataset && ev.target.dataset.pick;
       if (!act) return;
-      if (act === 'stores-all' || act === 'stores-none') NEW.stores = new Set();
-      if (act === 'casts-none') NEW.casts = new Set();
-      fillNewStores();
-      fillNewCasts();
-      loadNew();
+      if (act === 'stores-none') st.stores = new Set();
+      if (act === 'casts-none') st.casts = new Set();
+      fillDayStores(key);
+      fillDayCasts(key);
+      loadDay(key);
     });
-    loadNew();
+    loadDay(key);
   }
 
   function checkRow(label, checked, onChange, sub) {
@@ -1056,64 +1145,68 @@ Object.assign(window.DAIKOU_LIB, module.exports); })();</script>
     return row;
   }
 
-  function fillNewStores() {
+  function regionsOf() {
     const regions = {};
     META.stores.forEach((s) => { (regions[s.region] = regions[s.region] || []).push(s.name); });
-    const body = $('n-stores-body');
+    return regions;
+  }
+
+  function fillDayStores(key) {
+    const st = DAY_PAGES[key];
+    const regions = regionsOf();
+    const body = $(`${key}-stores-body`);
     body.replaceChildren();
     Object.entries(regions).forEach(([region, names]) => {
-      const all = names.every((n) => NEW.stores.has(n));
-      const head = checkRow(`${region}すべて`, all, (on) => {
-        names.forEach((n) => (on ? NEW.stores.add(n) : NEW.stores.delete(n)));
-        onStoresChanged();
+      const head = checkRow(`${region}すべて`, names.every((n) => st.stores.has(n)), (on) => {
+        names.forEach((n) => (on ? st.stores.add(n) : st.stores.delete(n)));
+        onDayStoresChanged(key);
       });
       head.classList.add('pick-region');
-      body.append(head, ...names.map((n) => checkRow(n, NEW.stores.has(n), (on) => {
-        if (on) NEW.stores.add(n); else NEW.stores.delete(n);
-        onStoresChanged();
+      body.append(head, ...names.map((n) => checkRow(n, st.stores.has(n), (on) => {
+        if (on) st.stores.add(n); else st.stores.delete(n);
+        onDayStoresChanged(key);
       })));
     });
     // 地域を丸ごと選んだときは「関東すべて」とまとめて出す
-    const whole = Object.entries(regions).filter(([, names]) => names.every((n) => NEW.stores.has(n)));
-    const allPicked = whole.length === Object.keys(regions).length;
+    const whole = Object.entries(regions).filter(([, names]) => names.every((n) => st.stores.has(n)));
     const inWhole = new Set(whole.flatMap(([, names]) => names));
     const parts = [...whole.map(([region]) => `${region}すべて`),
-      ...[...NEW.stores].filter((n) => !inWhole.has(n)).map((n) => n.replace(/店$/, ''))];
-    $('n-stores-sum').textContent = allPicked ? '全店舗' : pickSummary(parts, '全店舗', '店');
+      ...[...st.stores].filter((n) => !inWhole.has(n)).map((n) => n.replace(/店$/, ''))];
+    $(`${key}-stores-sum`).textContent = whole.length === Object.keys(regions).length ? '全店舗' : pickSummary(parts, '全店舗', '店');
   }
 
-  function onStoresChanged() {
+  function onDayStoresChanged(key) {
     // 選んだ店舗に入っていないキャストの選択は外す
-    const visible = new Set(castsForStores().map((t) => t.id));
-    NEW.casts = new Set([...NEW.casts].filter((id) => visible.has(id)));
-    fillNewStores();
-    fillNewCasts();
-    loadNew();
+    const st = DAY_PAGES[key];
+    const visible = new Set(castsForStores(st.stores).map((t) => t.id));
+    st.casts = new Set([...st.casts].filter((id) => visible.has(id)));
+    fillDayStores(key);
+    fillDayCasts(key);
+    loadDay(key);
   }
 
-  /** 選んだ店舗に所属している人（店舗を選んでいなければ全員）。同じ名前の別アカウントは1人にまとめない（新規の予約が入る方が分からないため） */
-  function castsForStores() {
+  /** 選んだ店舗に所属している人（店舗を選んでいなければ全員） */
+  function castsForStores(stores) {
     const staff = META.staff || [];
-    const list = NEW.stores.size
-      ? staff.filter((t) => (t.stores || []).some((s) => NEW.stores.has(s)) || NEW.stores.has(t.home))
-      : staff;
+    const list = stores.size ? staff.filter((t) => (t.stores || []).some((s) => stores.has(s)) || stores.has(t.home)) : staff;
     return [...list].sort((a, b) => a.name.localeCompare(b.name, 'ja'));
   }
 
-  function fillNewCasts() {
-    const q = $('n-cast-q').value.replace(/\s/g, '');
-    const list = castsForStores().filter((t) => !q || t.name.replace(/\s/g, '').includes(q));
-    $('n-casts-body').replaceChildren(...list.map((t) => checkRow(t.name, NEW.casts.has(t.id), (on) => {
-      if (on) NEW.casts.add(t.id); else NEW.casts.delete(t.id);
-      updateCastSummary();
-      loadNew();
+  function fillDayCasts(key) {
+    const st = DAY_PAGES[key];
+    const q = $(`${key}-cast-q`).value.replace(/\s/g, '');
+    const list = castsForStores(st.stores).filter((t) => !q || t.name.replace(/\s/g, '').includes(q));
+    $(`${key}-casts-body`).replaceChildren(...list.map((t) => checkRow(t.name, st.casts.has(t.id), (on) => {
+      if (on) st.casts.add(t.id); else st.casts.delete(t.id);
+      updateCastSummary(key);
+      loadDay(key);
     }, shortStore(t.home || (t.stores || [])[0] || ''))));
-    updateCastSummary();
+    updateCastSummary(key);
   }
 
-  function updateCastSummary() {
+  function updateCastSummary(key) {
     const byId = new Map((META.staff || []).map((t) => [t.id, t.name]));
-    $('n-casts-sum').textContent = pickSummary([...NEW.casts].map((id) => byId.get(id)), '全員', '人');
+    $(`${key}-casts-sum`).textContent = pickSummary([...DAY_PAGES[key].casts].map((id) => byId.get(id)), '全員', '人');
   }
 
   function pickSummary(names, allLabel, unit) {
@@ -1122,65 +1215,85 @@ Object.assign(window.DAIKOU_LIB, module.exports); })();</script>
     return `${names.slice(0, 2).join('・')} ほか${names.length - 2}${unit}`;
   }
 
-  let newSeq = 0;
-  async function loadNew() {
-    const seq = ++newSeq; // 続けて変えたときは最後の結果だけ描く
-    $('new-error').textContent = '';
+  async function loadDay(key) {
+    const st = DAY_PAGES[key];
+    const seq = ++st.seq; // 続けて変えたときは最後の結果だけ描く
+    $(`${key}-error`).textContent = '';
     try {
-      const out = await api('POST', '/api/new', { date: $('n-date').value, stores: [...NEW.stores], trainerIds: [...NEW.casts] });
-      if (seq === newSeq) renderNew(out);
+      const out = await api('POST', '/api/day', {
+        date: $(`${key}-date`).value, mode: st.mode, stores: [...st.stores], trainerIds: [...st.casts],
+      });
+      if (seq === st.seq) renderDay(key, out);
     } catch (err) {
-      if (seq === newSeq) $('new-error').textContent = err.message;
+      if (seq === st.seq) $(`${key}-error`).textContent = err.message;
     }
   }
 
-  function renderNew(out) {
-    const sum = $('new-summary');
-    const empty = $('new-empty');
+  function renderDay(key, out) {
+    const sum = $(`${key}-summary`);
+    const empty = $(`${key}-empty`);
     sum.hidden = false;
     const main = el('div', 'summary-main');
-    main.append(el('span', 'summary-count', String(out.total)), el('span', 'summary-label', `件の新規（${out.people.length}人）`));
+    if (out.mode === 'new') {
+      main.append(el('span', 'summary-count', String(out.newTotal)), el('span', 'summary-label', `件の新規（${out.people.length}人）`));
+    } else {
+      main.append(el('span', 'summary-count', String(out.people.length)), el('span', 'summary-label', `人・PT ${out.sessionTotal}件（うち新規 ${out.newTotal}件）`));
+    }
     sum.replaceChildren(main);
-    $('new-cal').replaceChildren(...(out.people.length ? [newSchedule(out.people)] : []));
+    $(`${key}-cal`).replaceChildren(...(out.people.length ? [dayCalendar(out)] : []));
     empty.hidden = out.people.length > 0;
-    empty.firstElementChild.textContent = out.hasNewFlag
-      ? 'この日・この条件の新規の予定はありません。'
-      : '新規かどうかの印がまだデータに入っていません（次のカルティの取り込みから入ります）。';
+    let msg = 'この日・この条件の予定はありません。';
+    if (out.mode === 'new') {
+      msg = out.hasNewFlag
+        ? 'この日・この条件の新規の予定はありません。'
+        : '新規かどうかの印がまだデータに入っていません（次のカルティの取り込みから入ります）。';
+    }
+    empty.firstElementChild.textContent = msg;
   }
 
-  function newSchedule(people) {
+  function dayCalendar(out) {
     const wrap = el('div', 'karte');
     const grid = el('div', 'karte-grid');
-    grid.style.setProperty('--cols', String(people.length));
+    grid.style.setProperty('--cols', String(out.people.length));
     grid.style.setProperty('--body-h', `${(GRID_END - GRID_START) * PX_PER_MIN}px`);
-    grid.append(el('div', 'k-corner k-head'), ...people.map((p) => {
+    grid.append(el('div', 'k-corner k-head'), ...out.people.map((p) => {
       const h = el('div', 'k-head');
       h.append(el('p', 'k-name', p.trainer.name), el('p', 'k-home', shortStore(p.trainer.home || (p.trainer.stores || [])[0] || '')));
       h.title = (p.trainer.stores || []).join('・');
       return h;
     }));
-    grid.append(el('div', 'k-corner k-slack-label', '件数'), ...people.map((p) => {
+    grid.append(el('div', 'k-corner k-slack-label', '件数'), ...out.people.map((p) => {
       const c = el('div', 'k-slack');
-      c.append(el('b', null, `新規 ${p.items.length}件`));
+      const pt = p.items.filter((it) => it.kind === 'session').length;
+      c.append(el('span', null, `PT ${pt}`));
+      if (p.newCount || out.mode === 'new') c.append(el('b', 'is-new', `新規 ${p.newCount}`));
+      if (!p.items.length) { c.replaceChildren(el('span', null, '予定なし')); }
       return c;
     }));
-    grid.append(timeAxis(), ...people.map((p) => {
+    grid.append(timeAxis(), ...out.people.map((p) => {
       const col = el('div', 'k-col');
-      p.items.forEach((it) => {
-        const n = el('div', 'k-ev k-new');
-        place(n, it.start, it.end);
-        const where = shortStore(it.stores.find((x) => !x.startsWith('Dr.')) || it.stores[0]);
-        n.append(el('span', 'k-tag', '新規'), el('span', 'k-line', where),
-          el('span', 'k-line num', `${hhmm(it.start)}-${hhmm(it.end)}`), el('span', 'k-line num', `${it.end - it.start}分`));
-        n.title = `新規　${it.stores.join('・')}　${hhmm(it.start)}〜${hhmm(it.end)}`;
-        col.append(n);
-      });
+      dedupe(p.items).forEach((it) => col.append(event(it)));
       return col;
     }));
     wrap.append(grid);
-    const first = Math.min(...people.map((p) => p.items[0].start));
+    // 新規探しは最初の新規、スケジュール確認は最初の予定のあたりを開く
+    const starts = out.people.flatMap((p) => p.items.filter((it) => out.mode !== 'new' || it.isNew).map((it) => it.start));
+    const first = starts.length ? Math.min(...starts) : 9 * 60;
     requestAnimationFrame(() => { wrap.scrollTop = Math.max(0, y(first - 60)); });
     return wrap;
+  }
+
+  function bindTabs() {
+    const views = { search: 'view-search', new: 'view-new', schedule: 'view-schedule' };
+    document.querySelectorAll('.tab').forEach((btn) => btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach((b) => {
+        const on = b === btn;
+        b.classList.toggle('is-active', on);
+        if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      });
+      Object.entries(views).forEach(([tab, id]) => { $(id).hidden = btn.dataset.tab !== tab; });
+      window.scrollTo(0, 0);
+    }));
   }
 
   init();
