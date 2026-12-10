@@ -273,6 +273,60 @@ input[type="time"] { cursor: pointer; }
 .k-new .k-tag { background: var(--orange); color: #fff; }
 .k-slack b.is-new { color: var(--orange); }
 
+/* ---- 日付の前後・今日（3ページ共通の日付・2026-12-10） ---- */
+.date-nav { display: flex; gap: 4px; }
+.date-nav input { flex: 1; min-width: 0; }
+.date-step, .date-today {
+  flex: none; padding: 0 9px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface); color: var(--ink); font: inherit; font-size: var(--text-xs); cursor: pointer;
+}
+.date-step:hover:not(:disabled), .date-today:hover:not(:disabled) { border-color: var(--ink-3); background: var(--line-2); }
+.date-step:disabled, .date-today:disabled { opacity: 0.35; cursor: default; }
+
+/* ---- いつ時点の予定か ---- */
+.brand-sub.is-stale { color: #FF8A5C; font-weight: 600; }
+.banner.is-warn { background: #FDEDE6; color: #8A2E0C; }
+
+/* ---- スマホでは入力欄をたたむ ---- */
+.request-toggle { display: none; }
+@media (max-width: 860px) {
+  .request-toggle {
+    display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 0; border: 0; background: none; font: inherit; font-size: var(--text-sm); font-weight: 600;
+    color: var(--ink); text-align: left; cursor: pointer;
+  }
+  .request-toggle::after { content: "▴"; color: var(--ink-3); }
+  .request-toggle[aria-expanded="false"]::after { content: "条件を変える ▾"; font-size: var(--text-xs); font-weight: 400; white-space: nowrap; }
+  .request:not(.is-collapsed) .request-toggle { margin-bottom: 14px; }
+  .request.is-collapsed { padding: 12px 16px; }
+  .request.is-collapsed > :not(.request-toggle) { display: none !important; }
+}
+
+/* ---- 予定の詳しい中身（タップで開く） ---- */
+.k-ev:not(.k-daikou) { cursor: pointer; }
+.k-ev:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.k-ev[aria-expanded="true"] { box-shadow: 0 0 0 2px var(--ink); }
+.k-pop {
+  position: fixed; z-index: 50; width: min(280px, calc(100vw - 24px));
+  padding: 12px 14px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.18); font-size: var(--text-sm);
+}
+.k-pop h4 { margin: 0 24px 8px 0; font-size: var(--text-sm); }
+.k-pop dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
+.k-pop dt { color: var(--ink-2); font-size: var(--text-xs); padding-top: 2px; }
+.k-pop dd { margin: 0; }
+.k-pop-close {
+  position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border: 0; border-radius: 50%;
+  background: none; color: var(--ink-2); font-size: 1.1rem; line-height: 1; cursor: pointer;
+}
+.k-pop-close:hover { background: var(--line-2); color: var(--ink); }
+
+/* ---- 今の時刻の線 ---- */
+:root { --now: #E03131; }
+.k-now { position: absolute; left: 0; right: 0; z-index: 4; border-top: 2px solid var(--now); pointer-events: none; }
+.k-col .k-now::before { content: ""; position: absolute; left: -4px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--now); }
+.k-axis .k-now-label { position: absolute; right: 4px; transform: translateY(-50%); padding: 0 3px; border-radius: 2px; background: var(--now); color: #fff; font-family: var(--font-num); font-size: 0.625rem; font-weight: 700; z-index: 5; }
+
 :root { color-scheme: light; }</style>
 
   <header class="masthead">
@@ -281,6 +335,7 @@ input[type="time"] { cursor: pointer; }
       <span class="brand-divider" aria-hidden="true"></span>
       <div>
         <h1>Dr.ダイコウ</h1>
+        <p id="freshness" class="brand-sub" hidden></p>
       </div>
     </div>
     <nav class="tabs" aria-label="ページの切り替え">
@@ -295,15 +350,21 @@ input[type="time"] { cursor: pointer; }
   <main>
     <section id="view-search" class="view" aria-labelledby="search-heading">
       <form id="request-form" class="request" novalidate>
+        <button type="button" class="request-toggle" aria-expanded="true"><span class="request-toggle-text"></span></button>
         <h2 id="search-heading" class="eyebrow">代行の依頼</h2>
         <label class="field">
           <span>店舗</span>
           <select name="store" id="f-store" required></select>
         </label>
-        <label class="field">
-          <span>日付</span>
-          <input type="date" name="date" id="f-date" required>
-        </label>
+        <div class="field">
+          <span id="f-date-label">日付</span>
+          <div class="date-nav">
+            <button type="button" class="date-step" data-step="-1" aria-label="前の日">◀</button>
+            <input type="date" name="date" id="f-date" aria-labelledby="f-date-label" required>
+            <button type="button" class="date-step" data-step="1" aria-label="次の日">▶</button>
+            <button type="button" class="date-today">今日</button>
+          </div>
+        </div>
         <div class="field-row">
           <label class="field">
             <span>開始</span>
@@ -356,11 +417,17 @@ input[type="time"] { cursor: pointer; }
 
     <section id="view-new" class="view day-view" aria-labelledby="new-heading" hidden>
       <form id="new-form" class="request" novalidate>
+        <button type="button" class="request-toggle" aria-expanded="true"><span class="request-toggle-text"></span></button>
         <h2 id="new-heading" class="eyebrow">新規探し</h2>
-        <label class="field">
-          <span>日付</span>
-          <input type="date" id="new-date" required>
-        </label>
+        <div class="field">
+          <span id="new-date-label">日付</span>
+          <div class="date-nav">
+            <button type="button" class="date-step" data-step="-1" aria-label="前の日">◀</button>
+            <input type="date" id="new-date" aria-labelledby="new-date-label" required>
+            <button type="button" class="date-step" data-step="1" aria-label="次の日">▶</button>
+            <button type="button" class="date-today">今日</button>
+          </div>
+        </div>
         <div class="field">
           <span>店舗</span>
           <details class="pick" id="new-stores">
@@ -399,11 +466,17 @@ input[type="time"] { cursor: pointer; }
 
     <section id="view-schedule" class="view day-view" aria-labelledby="schedule-heading" hidden>
       <form id="schedule-form" class="request" novalidate>
+        <button type="button" class="request-toggle" aria-expanded="true"><span class="request-toggle-text"></span></button>
         <h2 id="schedule-heading" class="eyebrow">スケジュール確認</h2>
-        <label class="field">
-          <span>日付</span>
-          <input type="date" id="schedule-date" required>
-        </label>
+        <div class="field">
+          <span id="schedule-date-label">日付</span>
+          <div class="date-nav">
+            <button type="button" class="date-step" data-step="-1" aria-label="前の日">◀</button>
+            <input type="date" id="schedule-date" aria-labelledby="schedule-date-label" required>
+            <button type="button" class="date-step" data-step="1" aria-label="次の日">▶</button>
+            <button type="button" class="date-today">今日</button>
+          </div>
+        </div>
         <div class="field">
           <span>店舗</span>
           <details class="pick" id="schedule-stores">
@@ -839,13 +912,18 @@ Object.assign(window.DAIKOU_LIB, module.exports); })();</script>
     }
     fillStores();
     fillRuleNote();
-    fillDate();
     showSource();
+    showFreshness();
+    initDates();
     $('request-form').addEventListener('submit', onSearch);
+    $('request-form').addEventListener('change', updateToggles);
     openPickerOnClick($('f-start'));
     $('request-form').querySelector('.primary').disabled = false;
     initDayPages();
     bindTabs();
+    initToggles();
+    initPopover();
+    setInterval(moveNowLines, 60 * 1000);
   }
 
   /** 時計マークだけでなく、枠のどこを押しても時刻の選択を開く */
@@ -872,12 +950,73 @@ Object.assign(window.DAIKOU_LIB, module.exports); })();</script>
     $('f-store').value = '学芸大学店';
   }
 
-  function fillDate() {
-    const today = new Date();
-    const iso = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    const input = $('f-date');
-    input.value = META.dates.includes(iso) || !META.dates.length ? iso : META.dates[0];
-    if (META.dates.length) { input.min = META.dates[0]; input.max = META.dates[META.dates.length - 1]; }
+  /* ---------- 日付（3ページ共通・前の日／次の日／今日・2026-12-10） ---------- */
+  const DATE_INPUTS = ['f-date', 'new-date', 'schedule-date'];
+  const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const todayIso = () => isoOf(new Date());
+  const shiftIso = (iso, n) => { const d = new Date(`${iso}T00:00:00`); d.setDate(d.getDate() + n); return isoOf(d); };
+  const monthDay = (iso) => { const [, m, d] = iso.split('-').map(Number); return `${m}/${d}（${'日月火水木金土'[new Date(`${iso}T00:00:00`).getDay()]}）`; };
+  const minDate = () => META.dates[0];
+  const maxDate = () => META.dates[META.dates.length - 1];
+  const currentDate = () => $('f-date').value;
+
+  function clampDate(iso) {
+    if (!META.dates.length) return iso;
+    if (iso < minDate()) return minDate();
+    if (iso > maxDate()) return maxDate();
+    return iso;
+  }
+
+  function initDates() {
+    DATE_INPUTS.forEach((id) => {
+      const input = $(id);
+      if (META.dates.length) { input.min = minDate(); input.max = maxDate(); }
+      openPickerOnClick(input);
+      input.addEventListener('change', () => { if (input.value) setDate(input.value); });
+    });
+    document.querySelectorAll('.date-step').forEach((b) => b.addEventListener('click', () => setDate(shiftIso(currentDate(), Number(b.dataset.step)))));
+    document.querySelectorAll('.date-today').forEach((b) => b.addEventListener('click', () => setDate(todayIso())));
+    applyDate(clampDate(todayIso()));
+  }
+
+  /** 3ページの日付をそろえる（読み込みはしない） */
+  function applyDate(iso) {
+    DATE_INPUTS.forEach((id) => { $(id).value = iso; });
+    const today = todayIso();
+    const hasRange = META.dates.length > 0;
+    document.querySelectorAll('.date-step').forEach((b) => {
+      b.disabled = hasRange && (Number(b.dataset.step) < 0 ? iso <= minDate() : iso >= maxDate());
+    });
+    document.querySelectorAll('.date-today').forEach((b) => {
+      b.disabled = iso === today || (hasRange && clampDate(today) !== today);
+    });
+  }
+
+  /** 日付を変えたら3ページともその日にし、開いている結果を出し直す */
+  function setDate(iso) {
+    applyDate(clampDate(iso));
+    Object.keys(DAY_PAGES).forEach((key) => loadDay(key));
+    if (!$('summary').hidden) $('request-form').requestSubmit();
+    updateToggles();
+  }
+
+  /* ---------- いつ時点の予定か ---------- */
+  const STALE_HOURS = 24;
+  function showFreshness() {
+    if (META.isDemo || !META.generatedAt) return;
+    const t = new Date(META.generatedAt);
+    if (Number.isNaN(t.getTime())) return;
+    const when = `${t.getMonth() + 1}/${t.getDate()} ${hhmm(t.getHours() * 60 + t.getMinutes())}`;
+    const f = $('freshness');
+    f.hidden = false;
+    f.textContent = `予定は ${when} 時点`;
+    const hours = (Date.now() - t.getTime()) / 3600000;
+    if (hours < STALE_HOURS) return;
+    f.classList.add('is-stale');
+    const banner = $('banner');
+    banner.hidden = false;
+    banner.classList.add('is-warn');
+    banner.textContent = `予定は ${when} 時点のもので、${Math.floor(hours / 24)}日前から更新されていません。その後の予約・変更は入っていません。`;
   }
 
   function fillRuleNote() {
@@ -913,6 +1052,7 @@ Object.assign(window.DAIKOU_LIB, module.exports); })();</script>
     btn.setAttribute('aria-busy', 'true');
     try {
       render(await api('POST', '/api/search', body));
+      setCollapsed($('request-form'), true);
     } catch (err) {
       $('form-error').textContent = err.message;
     } finally {
@@ -1011,6 +1151,7 @@ Object.assign(window.DAIKOU_LIB, module.exports); })();</script>
     grid.append(el('div', 'k-corner k-head'), ...list.map((r) => headCell(r)));
     grid.append(el('div', 'k-corner k-slack-label', '余裕'), ...list.map((r) => slackCell(r)));
     grid.append(timeAxis(), ...list.map((r) => column(r, req)));
+    addNowLine(grid, req.date);
     wrap.append(grid);
     requestAnimationFrame(() => { wrap.scrollTop = Math.max(0, y(toMin(req.start) - 150)); });
     return wrap;
@@ -1053,7 +1194,7 @@ Object.assign(window.DAIKOU_LIB, module.exports); })();</script>
     const e = toMin(req.end);
     if (r.before) bands(col, r.before, req, true);
     if (r.after) bands(col, r.after, req, false);
-    dedupe(r.items).forEach((it) => col.append(event(it)));
+    dedupe(r.items).forEach((it) => col.append(event(it, r.trainer.name)));
     const d = el('div', 'k-ev k-daikou');
     place(d, s, e);
     d.append(el('span', 'k-tag', '代行'), el('span', 'k-line', shortStore(req.store)), el('span', 'k-line num', `${req.start}-${req.end}`));
@@ -1066,7 +1207,7 @@ Object.assign(window.DAIKOU_LIB, module.exports); })();</script>
     n.style.height = `${Math.max(14, y(b) - y(a))}px`;
   }
 
-  function event(it) {
+  function event(it, who) {
     const isBlock = it.kind === 'block';
     const isNew = !isBlock && it.isNew;
     const n = el('div', `k-ev ${isBlock ? 'k-block' : (isNew ? 'k-new' : 'k-pt')}`);
@@ -1076,7 +1217,17 @@ Object.assign(window.DAIKOU_LIB, module.exports); })();</script>
     if (isBlock) n.append(el('span', 'k-line', it.label || 'ブロック'));
     n.append(el('span', 'k-line', where), el('span', 'k-line num', `${hhmm(it.start)}-${hhmm(it.end)}`));
     if (!isBlock) n.append(el('span', 'k-line num', `${it.end - it.start}分PT`));
-    n.title = `${isBlock ? (it.label || 'ブロック') : (isNew ? '新規PT' : 'PT')}　${it.stores.join('・')}　${hhmm(it.start)}〜${hhmm(it.end)}`;
+    const kind = isBlock ? 'ブロック' : (isNew ? '新規のPT' : 'PT');
+    const rows = [['担当', who], ['時間', `${hhmm(it.start)}〜${hhmm(it.end)}（${it.end - it.start}分）`], ['店舗', it.stores.join('・')], ['種類', kind]];
+    if (isBlock && it.label && it.label !== 'ブロック') rows.push(['メモ', it.label]);
+    n.tabIndex = 0;
+    n.setAttribute('role', 'button');
+    n.setAttribute('aria-haspopup', 'dialog');
+    n.setAttribute('aria-expanded', 'false');
+    n.setAttribute('aria-label', `${who} ${kind} ${hhmm(it.start)}〜${hhmm(it.end)} ${it.stores.join('・')}`);
+    const open = () => (POP && POP.anchor === n ? closePop() : openPop(n, `${kind}　${hhmm(it.start)}〜${hhmm(it.end)}`, rows));
+    n.addEventListener('click', open);
+    n.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); } });
     return n;
   }
 
@@ -1133,11 +1284,6 @@ Object.assign(window.DAIKOU_LIB, module.exports); })();</script>
 
   function initDayPage(key) {
     const st = DAY_PAGES[key];
-    const d = $(`${key}-date`);
-    d.value = $('f-date').value;
-    d.min = $('f-date').min; d.max = $('f-date').max;
-    openPickerOnClick(d);
-    d.addEventListener('change', () => loadDay(key));
     fillDayStores(key);
     fillDayCasts(key);
     $(`${key}-cast-q`).addEventListener('input', () => fillDayCasts(key));
@@ -1152,6 +1298,7 @@ Object.assign(window.DAIKOU_LIB, module.exports); })();</script>
       loadDay(key);
     });
     loadDay(key);
+    setCollapsed($(`${key}-form`), true); // スマホでは最初からカレンダーを上に出す
   }
 
   function checkRow(label, checked, onChange, sub) {
@@ -1239,6 +1386,7 @@ Object.assign(window.DAIKOU_LIB, module.exports); })();</script>
     const st = DAY_PAGES[key];
     const seq = ++st.seq; // 続けて変えたときは最後の結果だけ描く
     $(`${key}-error`).textContent = '';
+    updateToggles();
     try {
       const out = await api('POST', '/api/day', {
         date: $(`${key}-date`).value, mode: st.mode, stores: [...st.stores], trainerIds: [...st.casts],
@@ -1292,15 +1440,128 @@ Object.assign(window.DAIKOU_LIB, module.exports); })();</script>
     }));
     grid.append(timeAxis(), ...out.people.map((p) => {
       const col = el('div', 'k-col');
-      dedupe(p.items).forEach((it) => col.append(event(it)));
+      dedupe(p.items).forEach((it) => col.append(event(it, p.trainer.name)));
       return col;
     }));
+    addNowLine(grid, out.date);
     wrap.append(grid);
     // 新規探しは最初の新規、スケジュール確認は最初の予定のあたりを開く
     const starts = out.people.flatMap((p) => p.items.filter((it) => out.mode !== 'new' || it.isNew).map((it) => it.start));
     const first = starts.length ? Math.min(...starts) : 9 * 60;
     requestAnimationFrame(() => { wrap.scrollTop = Math.max(0, y(first - 60)); });
     return wrap;
+  }
+
+  /* ---------- 今の時刻の線（今日を見ているときだけ・1分ごとに動かす） ---------- */
+  const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+
+  function addNowLine(grid, date) {
+    if (date !== todayIso()) return;
+    const m = nowMin();
+    if (m < GRID_START || m > GRID_END) return;
+    grid.querySelectorAll('.k-col').forEach((col) => col.append(el('div', 'k-now')));
+    const axis = grid.querySelector('.k-axis');
+    if (axis) axis.append(el('span', 'k-now-label', hhmm(m)));
+    grid.dataset.nowDate = date;
+    moveNowLines();
+  }
+
+  function moveNowLines() {
+    const m = nowMin();
+    document.querySelectorAll('[data-now-date]').forEach((grid) => {
+      const show = grid.dataset.nowDate === todayIso() && m >= GRID_START && m <= GRID_END;
+      grid.querySelectorAll('.k-now, .k-now-label').forEach((n) => {
+        n.hidden = !show;
+        n.style.top = `${y(m)}px`;
+        if (n.classList.contains('k-now-label')) n.textContent = hhmm(m);
+      });
+    });
+  }
+
+  /* ---------- 予定の詳しい中身（タップ・クリック・Enter で開く） ---------- */
+  let POP = null;
+
+  function openPop(anchor, title, rows) {
+    closePop();
+    const p = el('div', 'k-pop');
+    p.setAttribute('role', 'dialog');
+    p.setAttribute('aria-label', title);
+    const close = el('button', 'k-pop-close', '×');
+    close.type = 'button';
+    close.setAttribute('aria-label', '閉じる');
+    close.addEventListener('click', () => closePop(true));
+    const dl = el('dl');
+    rows.forEach(([k, v]) => dl.append(el('dt', null, k), el('dd', null, v)));
+    p.append(close, el('h4', null, title), dl);
+    document.body.append(p);
+    placePop(p, anchor.getBoundingClientRect());
+    anchor.setAttribute('aria-expanded', 'true');
+    POP = { p, anchor };
+  }
+
+  /** 予定の横（狭い画面では下）に出し、画面からはみ出さないようにする */
+  function placePop(p, r) {
+    const gap = 8;
+    const pw = p.offsetWidth;
+    const ph = p.offsetHeight;
+    let left;
+    let top;
+    if (innerWidth < 600) {
+      left = (innerWidth - pw) / 2;
+      top = r.bottom + gap + ph < innerHeight ? r.bottom + gap : r.top - ph - gap;
+    } else {
+      left = r.right + gap + pw < innerWidth ? r.right + gap : r.left - pw - gap;
+      top = r.top;
+    }
+    p.style.left = `${Math.max(gap, Math.min(innerWidth - pw - gap, left))}px`;
+    p.style.top = `${Math.max(gap, Math.min(innerHeight - ph - gap, top))}px`;
+  }
+
+  function closePop(focusBack) {
+    if (!POP) return;
+    const { p, anchor } = POP;
+    POP = null;
+    p.remove();
+    anchor.setAttribute('aria-expanded', 'false');
+    if (focusBack) anchor.focus();
+  }
+
+  function initPopover() {
+    document.addEventListener('click', (ev) => {
+      if (POP && !POP.p.contains(ev.target) && !POP.anchor.contains(ev.target)) closePop();
+    }, true);
+    document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closePop(true); });
+    // スクロールすると予定と離れるので閉じる
+    document.addEventListener('scroll', (ev) => { if (POP && !POP.p.contains(ev.target)) closePop(); }, true);
+    window.addEventListener('resize', () => closePop());
+  }
+
+  /* ---------- スマホでは入力欄をたたみ、条件を1行で出す ---------- */
+  function initToggles() {
+    document.querySelectorAll('.request-toggle').forEach((btn) => btn.addEventListener('click', () => {
+      const form = btn.closest('.request');
+      setCollapsed(form, !form.classList.contains('is-collapsed'));
+    }));
+    updateToggles();
+  }
+
+  function setCollapsed(form, on) {
+    form.classList.toggle('is-collapsed', on);
+    form.querySelector('.request-toggle').setAttribute('aria-expanded', String(!on));
+    updateToggles();
+  }
+
+  function updateToggles() {
+    const date = currentDate() ? monthDay(currentDate()) : '';
+    const text = {
+      'request-form': `${shortStore($('f-store').value || '')}・${date} ${$('f-start').value}・${$('f-duration').value}分`,
+      'new-form': `${date}・${$('new-stores-sum').textContent}・${$('new-casts-sum').textContent}`,
+      'schedule-form': `${date}・${$('schedule-stores-sum').textContent}・${$('schedule-casts-sum').textContent}`,
+    };
+    Object.entries(text).forEach(([id, t]) => {
+      const span = $(id).querySelector('.request-toggle-text');
+      if (span) span.textContent = t;
+    });
   }
 
   function bindTabs() {
